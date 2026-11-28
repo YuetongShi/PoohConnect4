@@ -22,9 +22,10 @@ poohImg.src = 'Graphics/pooh_face.png';
 const tiggerImg = new Image();
 tiggerImg.src = 'Graphics/tigger_face.png';
 
-// Track mouse hover & falling animation state
+// Track mouse hover, falling animation, and sequential winning flash state
 let hoverTarget = null;   // { row, col } in backend coordinates
 let fallingPiece = null;  // { player, targetRow, col, currentY, targetY, velocity }
+let winningFlash = null;  // { cells: [{ row, col }, ...], activeIndex }
 
 // Helper: Convert backend row (0 at bottom) to canvas Y center (0 at top)
 function getCanvasY(backendRow) {
@@ -47,24 +48,100 @@ function findDropRow(col) {
   return -1;
 }
 
-// Helper: Draw a circular clipped character face at (x, y)
-function drawPiece(player, x, y) {
+// Helper: Locate the 4 connected cells in sequence for the winning player
+function findWinningCells(player) {
+  const directions = [
+    [0, 1],  // Horizontal
+    [1, 0],  // Vertical
+    [1, 1],  // Diagonal up-right
+    [1, -1]  // Diagonal up-left
+  ];
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (game.board.getCell(r, c) !== player) continue;
+
+      for (const [dr, dc] of directions) {
+        const cells = [];
+        for (let step = 0; step < 4; step++) {
+          const nr = r + step * dr;
+          const nc = c + step * dc;
+          if (!game.board.isValidPosition(nr, nc) || game.board.getCell(nr, nc) !== player) {
+            break;
+          }
+          cells.push({ row: nr, col: nc });
+        }
+
+        if (cells.length === 4) {
+          return cells;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+// Helper: Draw a circular clipped character face at (x, y) with optional flash pop
+function drawPiece(player, x, y, isFlashing = false) {
   const img = player === PLAYER_1 ? poohImg : tiggerImg;
+  const drawRadius = isFlashing ? RADIUS * 1.14 : RADIUS;
 
   ctx.save();
   ctx.beginPath();
-  ctx.arc(x, y, RADIUS - 2, 0, Math.PI * 2);
+  ctx.arc(x, y, drawRadius - 2, 0, Math.PI * 2);
   ctx.closePath();
   ctx.clip(); // Clip image neatly inside the circular slot
 
   if (img.complete && img.naturalWidth > 0) {
-    ctx.drawImage(img, x - RADIUS, y - RADIUS, RADIUS * 2, RADIUS * 2);
+    ctx.drawImage(img, x - drawRadius, y - drawRadius, drawRadius * 2, drawRadius * 2);
   } else {
     // Fallback color if image is still loading
     ctx.fillStyle = player === PLAYER_1 ? '#FFD15C' : '#FF7B29';
     ctx.fill();
   }
+
+  // Soft warm highlight shimmer when this piece is actively flashing (no plastic outline)
+  if (isFlashing) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fill();
+  }
+
   ctx.restore();
+}
+
+// Helper: Flash the 4 winning pieces sequentially for 2 full rounds before redirecting
+function startWinningFlash(winner) {
+  const cells = findWinningCells(winner);
+  const redirectUrl = winner === PLAYER_1 ? 'winnie.html' : 'tigger.html';
+
+  // If won via full-board tiebreaker (no 4-in-a-row), redirect after a brief pause
+  if (!cells) {
+    render();
+    setTimeout(() => {
+      window.location.href = redirectUrl;
+    }, 700);
+    return;
+  }
+
+  let step = 0;
+  const totalSteps = 8; // 4 pieces x 2 rounds
+  winningFlash = {
+    cells: cells,
+    activeIndex: 0
+  };
+  render();
+
+  const flashInterval = setInterval(() => {
+    step++;
+    if (step < totalSteps) {
+      winningFlash.activeIndex = step % 4;
+      render();
+    } else {
+      clearInterval(flashInterval);
+      winningFlash = null;
+      window.location.href = redirectUrl;
+    }
+  }, 170);
 }
 
 // Helper: Trigger free-fall animation for any move (human or AI)
@@ -77,7 +154,6 @@ function startDropAnimation(targetRow, col) {
     targetY: getCanvasY(targetRow),
     velocity: 0
   };
-
   hoverTarget = null;
   canvas.style.cursor = 'default';
   requestAnimationFrame(animateDrop);
@@ -97,7 +173,7 @@ function triggerAITurn() {
   }, 350); // 350ms pause so Tigger's move feels natural
 }
 
-// Render the entire board, pieces, hover highlight, and active falling animation
+// Render the entire board, pieces, hover highlight, and active animations
 function render() {
   // 1. Honey board base
   ctx.fillStyle = '#F4A938';
@@ -108,7 +184,6 @@ function render() {
     for (let c = 0; c < COLS; c++) {
       const centerX = getCanvasX(c);
       const centerY = getCanvasY(r);
-
       const isHoveredValidSlot =
         hoverTarget &&
         hoverTarget.row === r &&
@@ -116,6 +191,13 @@ function render() {
         !fallingPiece &&
         !isAITurn &&
         !game.gameOver;
+
+      // Check if this cell is the active piece in the 2-round sequential flash
+      let isFlashing = false;
+      if (winningFlash) {
+        const activeCell = winningFlash.cells[winningFlash.activeIndex];
+        isFlashing = activeCell && activeCell.row === r && activeCell.col === c;
+      }
 
       // Empty slot background
       ctx.beginPath();
@@ -129,18 +211,18 @@ function render() {
         ctx.fill();
       }
 
-      // Draw settled piece if cell is occupied
-      const cellValue = game.board.getCell(r, c);
-      if (cellValue !== EMPTY) {
-        drawPiece(cellValue, centerX, centerY);
-      }
-
-      // Slot border shadow (thick golden-brown ring when highlighted)
+      // Slot border shadow
       ctx.beginPath();
       ctx.arc(centerX, centerY, RADIUS, 0, Math.PI * 2);
       ctx.lineWidth = isHoveredValidSlot ? 4 : 3;
       ctx.strokeStyle = isHoveredValidSlot ? '#E08E0B' : '#B86B11';
       ctx.stroke();
+
+      // Draw settled piece on top so flash pop feels crisp and clean
+      const cellValue = game.board.getCell(r, c);
+      if (cellValue !== EMPTY) {
+        drawPiece(cellValue, centerX, centerY, isFlashing);
+      }
     }
   }
 
@@ -168,16 +250,12 @@ function animateDrop() {
     game.runTurn(targetRow, col);
     const winner = game.updateWinner();
 
-    render();
-
     if (winner !== EMPTY) {
-      // Wait 700ms so the player can clearly see the winning 4-in-a-row piece land
-      setTimeout(() => {
-        window.location.href = winner === PLAYER_1 ? 'winnie.html' : 'tigger.html';
-      }, 700);
+      startWinningFlash(winner);
       return;
     }
 
+    render();
 
     // If Single Player mode, and it's now AI's turn, let Tigger play!
     if (gameMode === 'single' && game.currentPlayer === aiAgent.player) {
@@ -247,6 +325,7 @@ canvas.addEventListener('click', (e) => {
   if (col < 0 || col >= COLS || clickedBackendRow < 0 || clickedBackendRow >= ROWS) return;
 
   const targetRow = findDropRow(col);
+
   // Only drop if the clicked cell is the exact valid slot
   if (targetRow === -1 || clickedBackendRow !== targetRow) return;
 
