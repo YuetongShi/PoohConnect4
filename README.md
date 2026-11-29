@@ -31,7 +31,7 @@ The Single Player AI (`Agent`) decouples move search from board evaluation using
   * **Piece Presence:** `+10` per piece on board
   * **Open 4-Cell Lines:** `+50` per unblocked potential 4-in-a-row direction
   * **2-in-a-Row Threats:** Single `+500` | Double `+1,100` | Triple+ `+2,400` (multi-fork setup that cannot be fully blocked)
-  * **3-in-a-Row Threats:** Single `+3,000` | Double+ `+8,000` (guaranteed next-turn win)
+  * **3-in-a-Row Threats:** Single `+7,000` | Double+ `+17,000` (guaranteed next-turn win)
 
 ---
 

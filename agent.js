@@ -256,9 +256,9 @@ class Agent {
 
     // 3-in-a-row: double or triple+ are equally lethal (+8000)
     if (threeInARowCount >= 2) {
-      totalScore += 8000;
+      totalScore += 17000;
     } else if (threeInARowCount === 1) {
-      totalScore += 3000;
+      totalScore += 7000;
     }
 
     // 2-in-a-row: triple+ cannot all be blocked (+2400), double (+1100), single (+500)
