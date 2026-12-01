@@ -2,7 +2,9 @@
 
 A Hundred Acre Wood–themed **Connect 4** web game built with pure HTML5 Canvas and modular Vanilla JavaScript. Play locally against a friend or challenge an intelligent **Tigger AI** powered by Minimax with Alpha-Beta pruning!
 
-🔗 **Live Demo:** [Play Pooh Connect 4](https://yuetongshi.github.io/PoohConnect4/main.html)
+🔗 **Live Demo:** [Play Pooh Connect 4](https://yuetongshi.github.io/PoohConnect4/main.html)<br><br/>
+🍯 **Curious about the stories behind building the Hundred Acre Wood?**\
+Check out the [developer's note](./notes.md)!
 
 ---
 
