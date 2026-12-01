@@ -15,7 +15,7 @@
   * 3-in-a-row: Single `+7000`, Double+ `+17000` (guaranteed next-turn win)
   * Immediate 4-in-a-row Win: `500000`
 
-## 4. Technical Challenges & Lessons Learned
+## 4. Technical Challenges & Improvements
 * **Iterative Heuristic Score Tuning (Reward Dilution Bug):**
   * Balancing the weights in `eval()` took multiple rounds of playtesting. Initially, `WIN` was set to `10000`, which occasionally got outscored by an overlapping combo of multiple 3-in-a-rows + 2-in-a-rows + open lines (`> 10000`), causing the AI to pick a "flashy setup move" instead of taking an immediate win. Raising `WIN` to `50000` resolved the dilution and guaranteed decisive winning moves.
   * During the updated version, in some uncommon edge cases, the agent ignores the existing three in a row, and block a double two in a row instead. Which is observed during a more strict player's test, and the heuristic is therefore updated to +7000 for single three in a row, and +17000 for double
